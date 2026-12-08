@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root{--navy:#173b63;--blue:#245b91;--ink:#1e293b;--muted:#64748b;--line:#dbe3ec;--bg:#f3f6fa;--green:#16834a;--red:#c0392b;--amber:#b7791f}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Arial,sans-serif}
+    header{background:var(--navy);color:white;padding:16px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+    header img{width:54px;height:54px;object-fit:contain;background:#fff;border-radius:10px;padding:4px;flex:0 0 54px}header h1{font-size:18px;margin:0}header small{color:#d7e5f4}
+    .layout{max-width:1300px;margin:auto;padding:16px;display:grid;grid-template-columns:220px 1fr;gap:16px}
+    nav,.panel,.stat{background:white;border:1px solid var(--line);border-radius:14px}
+    nav{padding:10px;height:max-content;position:sticky;top:88px}nav button{width:100%;text-align:left;margin:3px 0;background:white;color:var(--ink);border:0;padding:11px;border-radius:9px;cursor:pointer}nav button.active,nav button:hover{background:#eaf1f8;color:var(--navy);font-weight:bold}
+    main{min-width:0}.page{display:none}.page.active{display:block}.title{font-size:21px;margin:2px 0 14px}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stat{padding:16px}.stat strong{font-size:27px;display:block}.stat span{color:var(--muted)}
+    .panel{padding:16px;margin-bottom:14px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+    button,.btn{border:0;border-radius:9px;padding:10px 14px;background:var(--blue);color:white;cursor:pointer;font-weight:600}button.secondary{background:#e8eef5;color:var(--navy)}button.danger{background:#b83227}button.success{background:var(--green)}
+    input,select{padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:white;min-width:0}input[type=text],input[type=date],input[type=password],select{width:100%}
+    label{display:block;font-weight:600;margin:9px 0 5px}.field{flex:1;min-width:180px}
+    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{background:#f7f9fc;color:#475569}
+    .tablewrap{overflow:auto}.badge{display:inline-block;padding:4px 8px;border-radius:30px;font-size:12px;font-weight:bold}.present{background:#e5f6ec;color:#167044}.absent{background:#fdebea;color:#a52a22}.muted{color:var(--muted)}
+    .classgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:9px}.classbtn{background:white;color:var(--ink);border:1px solid var(--line);padding:13px;text-align:left}.classbtn:hover{border-color:var(--blue);background:#f5f9fd}
+    #reader{max-width:520px;margin:auto}.result{padding:13px;border-radius:10px;margin-top:10px;background:#eef5fb}.hidden{display:none!important}.notice{padding:11px;border-radius:9px;background:#fff8e6;color:#795b16;margin:10px 0}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.person{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+    @media(max-width:760px){.layout{grid-template-columns:1fr;padding:10px}nav{position:static;display:grid;grid-template-columns:repeat(3,1fr)}nav button{text-align:center;font-size:12px;padding:8px}.grid{grid-template-columns:repeat(3,1fr)}.stat{padding:10px}.stat strong{font-size:21px}.two{grid-template-columns:1fr}header h1{font-size:16px}}
+  </style>
+</head>
+<body>
+<header>
+  <img id="schoolLogo" class="hidden" alt="Logo sekolah">
+  <div><h1 id="schoolName">SJKC PEIR CHIH</h1><small>e-KEHADIRAN QR · Sistem Pengurusan Kehadiran Murid</small></div>
+</header>
+<div class="layout">
+  <nav>
+    <button class="active" data-page="home">🏠 Utama</button>
+    <button data-page="scan">▦ Imbas QR</button>
+    <button data-page="classes">▤ Kehadiran Kelas</button>
+    <button data-page="students">👥 Pengurusan Murid</button>
+    <button data-page="roster">📋 Senarai Murid Ikut Kelas</button>
+    <button data-page="classmanage">🏫 Pengurusan Kelas</button>
+    <button data-page="reports">📊 Laporan</button>
+    <button data-page="settings">⚙ Tetapan</button>
+  </nav>
+  <main>
+    <section id="home" class="page active">
+      <h2 class="title">Dashboard Kehadiran</h2>
+      <div class="grid">
+        <div class="stat"><strong id="totalStudents">0</strong><span>Jumlah murid</span></div>
+        <div class="stat"><strong id="totalPresent">0</strong><span>Hadir hari ini</span></div>
+        <div class="stat"><strong id="totalClasses">0</strong><span>Jumlah kelas</span></div>
+      </div>
+      <div class="panel" style="margin-top:14px"><div class="row between"><div><b>Tarikh hari ini</b><div id="todayLabel" class="muted"></div></div><button onclick="showPage('scan')">Mula imbas QR</button></div></div>
+      <div class="panel"><h3>Ringkasan mengikut kelas</h3><div id="homeClasses" class="classgrid"></div></div>
+    </section>
+
+    <section id="scan" class="page">
+      <h2 class="title">Imbas QR Semua Murid</h2>
+      <div class="panel">
+        <div class="notice">Pilih mod imbasan. Kedua-dua mod menggunakan QR individu murid dan merekodkan kehadiran pada tarikh yang sama. Imbasan berulang pada hari yang sama tidak akan menambah rekod kedua.</div>
+        <div class="two">
+          <div class="panel" style="margin:0;background:#f5f9fd">
+            <h3>👩‍🏫 Mod Guru</h3>
+            <p class="muted">Guru menggunakan komputer riba, tablet atau telefon sekolah untuk mengimbas kad QR murid seorang demi seorang.</p>
+            <button onclick="setScanMode('GURU')">Pilih mod Guru</button>
+          </div>
+          <div class="panel" style="margin:0;background:#f3fbf6">
+            <h3>📱 Mod Murid</h3>
+            <p class="muted">Murid membuka sistem pada telefon sendiri, memilih mod Murid dan mengimbas kad QR individu yang dicetak.</p>
+            <button class="success" onclick="setScanMode('MURID')">Pilih mod Murid</button>
+          </div>
+        </div>
+        <div id="scanModeInfo" class="notice" style="margin-top:14px">Mod belum dipilih. Pilih Mod Guru atau Mod Murid untuk mengaktifkan kamera.</div>
+        <div class="row"><button id="startScan" onclick="startScanner()" disabled>Buka kamera</button><button class="secondary" onclick="stopScanner()">Hentikan kamera</button></div>
+        <div id="reader" style="margin-top:14px"></div>
+        <div id="scanResult" class="result hidden"></div>
+        <div class="muted" style="margin-top:8px">Kamera dibuka dalam tetingkap berasingan yang selamat. Benarkan pop-up dan akses kamera pada tetingkap pengimbas. Murid boleh menggunakan telefon sendiri.</div>
+      </div>
+    </section>
+
+    <section id="classes" class="page">
+      <h2 class="title">Pemantauan Kehadiran Mengikut Kelas</h2>
+      <div class="panel">
+        <div class="row between"><div class="field"><label>Tarikh rekod</label><input type="date" id="classDate"></div><button onclick="loadClassTiles()">Papar kelas</button></div>
+        <div id="classTiles" class="classgrid" style="margin-top:12px"></div>
+      </div>
+      <div id="classDetail" class="hidden">
+        <div class="panel">
+          <div class="row between"><div><h3 id="detailTitle" style="margin:0"></h3><span id="detailDate" class="muted"></span></div><button class="secondary" onclick="printClass()">Cetak senarai</button></div>
+          <div class="grid" style="margin-top:12px">
+            <div class="stat"><strong id="classPresent">0</strong><span>Hadir</span></div>
+            <div class="stat"><strong id="classAbsent">0</strong><span>Belum hadir</span></div>
+            <div class="stat"><strong id="classTotal">0</strong><span>Jumlah murid</span></div>
+          </div>
+          <p><b>Kadar kehadiran:</b> <span id="classRate">0%</span></p>
+          <div class="row"><input id="studentSearch" type="text" placeholder="Cari nama murid..." oninput="filterPeople()"><select id="personFilter" onchange="filterPeople()"><option value="all">Semua murid</option><option value="present">Sudah hadir</option><option value="absent">Belum hadir</option></select></div>
+          <div class="two" style="margin-top:15px">
+            <div><h3>✅ Sudah hadir</h3><div id="presentList"></div></div>
+            <div><h3>⏳ Belum hadir</h3><div id="absentList"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="students" class="page">
+      <h2 class="title">Pengurusan Murid</h2>
+      <div class="panel">
+        <div class="row between"><h3>Senarai murid</h3><button onclick="openStudentForm()">+ Tambah murid</button></div>
+        <div class="row"><div class="field"><label>Pilih kelas</label><select id="studentClass" onchange="loadStudents()"><option value="">Semua kelas</option></select></div><div class="field"><label>Cari nama / ID</label><input id="studentSearchInput" type="text" oninput="renderStudents()" placeholder="Taip carian..."></div></div>
+        <div class="row" style="margin-top:12px"><input type="file" id="excelFile" accept=".xlsx,.xls,.csv"><button class="secondary" onclick="importExcel()">Import Excel</button><button class="secondary" onclick="downloadTemplate()">Muat turun templat</button></div>
+        <div class="notice">Lajur Excel: ID Murid (pilihan), Nama Murid, Kelas. Jika ID kosong, sistem menjana ID secara automatik.</div>
+        <div class="tablewrap"><table><thead><tr><th>ID</th><th>Nama</th><th>Kelas</th><th>QR</th><th>Tindakan</th></tr></thead><tbody id="studentRows"></tbody></table></div>
+      </div>
+      <div class="panel" id="qrGenerationPanel">
+        <h3>Jana QR Murid</h3>
+        <div class="notice">Pilih salah satu kaedah: jana QR untuk seorang murid atau jana semua QR bagi satu kelas.</div>
+        <div class="two">
+          <div>
+            <h4>1. Jana mengikut murid</h4>
+            <label>Pilih nama murid</label>
+            <select id="qrStudentSelect"><option value="">-- Pilih murid --</option></select>
+            <button style="margin-top:10px" onclick="generateSelectedStudentQr()">Jana QR murid</button>
+          </div>
+          <div>
+            <h4>2. Jana mengikut kelas</h4>
+            <label>Pilih kelas</label>
+            <select id="qrClassSelect"><option value="">-- Pilih kelas --</option></select>
+            <button class="success" style="margin-top:10px" onclick="generateClassQr()">Jana semua QR kelas</button>
+          </div>
+        </div>
+        <div class="muted" style="margin-top:10px">QR boleh dicetak secara individu atau disusun pada kertas A4 untuk satu kelas.</div>
+      </div>
+      <div id="studentForm" class="panel hidden">
+        <h3 id="studentFormTitle">Tambah murid</h3>
+        <input type="hidden" id="editOriginalId">
+        <label>ID Murid (kosongkan untuk jana automatik)</label><input id="formStudentId" type="text">
+        <label>Nama murid</label><input id="formStudentName" type="text">
+        <label>Kelas</label><select id="formStudentClass"></select>
+        <label>Kata laluan pentadbir</label><input id="studentAdminPassword" type="password">
+        <div class="row" style="margin-top:12px"><button onclick="saveStudentForm()">Simpan</button><button class="secondary" onclick="closeStudentForm()">Batal</button></div>
+      </div>
+    </section>
+
+
+    <section id="roster" class="page">
+      <h2 class="title">Senarai Murid Mengikut Kelas</h2>
+      <div class="panel">
+        <div class="row between">
+          <div class="field">
+            <label>Pilih kelas</label>
+            <select id="rosterClassSelect" onchange="loadRoster()"><option value="">Semua kelas</option></select>
+          </div>
+          <div class="field">
+            <label>Cari nama / ID murid</label>
+            <input id="rosterSearchInput" type="text" placeholder="Taip nama atau ID..." oninput="renderRoster()">
+          </div>
+          <div class="field" style="min-width:120px;max-width:170px">
+            <label>Jumlah murid</label>
+            <div class="stat"><strong id="rosterCount">0</strong><span>Murid berdaftar</span></div>
+          </div>
+        </div>
+        <div class="notice">Senarai ini memaparkan murid yang telah didaftarkan dan belum dinyahaktifkan. Pilih kelas untuk melihat nama murid dalam kelas tersebut.</div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Bil.</th><th>ID Murid</th><th>Nama Murid</th><th>Kelas</th></tr></thead>
+            <tbody id="rosterRows"><tr><td colspan="4" class="muted">Pilih kelas untuk memaparkan senarai.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="secondary" onclick="printRoster()">Cetak senarai</button>
+          <button class="secondary" onclick="downloadRosterCsv()">Muat turun CSV</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="classmanage" class="page">
+      <h2 class="title">Pengurusan Kelas</h2>
+      <div class="panel">
+        <div class="row between"><div><h3 style="margin:0">Senarai kelas</h3><span class="muted">Tambah, tukar nama atau nyahaktif kelas.</span></div><button onclick="openClassForm()">+ Tambah kelas</button></div>
+        <div class="notice">Apabila nama kelas ditukar, nama kelas dalam rekod murid dan sejarah kehadiran turut dikemas kini. Rekod kehadiran tidak dipadam.</div>
+        <div class="tablewrap"><table><thead><tr><th>Nama kelas</th><th>Murid</th><th>Rekod kehadiran</th><th>Status</th><th>Tindakan</th></tr></thead><tbody id="classManageRows"></tbody></table></div>
+      </div>
+      <div id="classForm" class="panel hidden">
+        <h3 id="classFormTitle">Tambah kelas</h3>
+        <input type="hidden" id="classOldName">
+        <label>Nama kelas</label><input id="classNewName" type="text" placeholder="Contoh: 1 Delima">
+        <label>Kata laluan pentadbir</label><input id="classAdminPassword" type="password" autocomplete="current-password">
+        <div class="row" style="margin-top:12px"><button onclick="saveClassForm()">Simpan</button><button class="secondary" onclick="closeClassForm()">Batal</button></div>
+      </div>
+    </section>
+
+    <section id="reports" class="page">
+      <h2 class="title">Laporan Kehadiran</h2>
+      <div class="panel">
+        <div class="row">
+          <div class="field"><label>Dari tarikh</label><input type="date" id="reportFrom"></div>
+          <div class="field"><label>Hingga tarikh</label><input type="date" id="reportTo"></div>
+          <div class="field"><label>Kelas</label><select id="reportClass"><option value="">Semua kelas</option></select></div>
+          <button onclick="loadReport()">Jana laporan</button>
+        </div>
+        <div class="row" style="margin:12px 0"><button class="secondary" onclick="exportReport()">Eksport CSV</button><button class="secondary" onclick="window.print()">Cetak</button></div>
+        <div class="tablewrap"><table><thead><tr><th>Tarikh</th><th>Masa</th><th>ID</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Kaedah</th></tr></thead><tbody id="reportRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="settings" class="page">
+      <h2 class="title">Tetapan Sistem</h2>
+      <div class="panel">
+        <h3>Maklumat sekolah</h3>
+        <label>Nama sekolah</label><input id="settingSchool" type="text">
+        <label>Nama sistem</label><input id="settingSystem" type="text">
+        <label>Logo sekolah (PNG/JPG, maksimum 3MB)</label><input type="file" id="logoFile" accept="image/png,image/jpeg">
+        <div class="row" style="margin-top:12px"><button onclick="saveSchoolSettings()">Simpan tetapan</button><button class="secondary" onclick="uploadLogo()">Muat naik logo</button></div>
+      </div>
+      <div class="panel">
+        <h3>Keselamatan pentadbir</h3>
+        <label>Kata laluan semasa</label><input id="oldPassword" type="password">
+        <label>Kata laluan baharu (minimum 8 aksara)</label><input id="newPassword" type="password">
+        <button style="margin-top:12px" onclick="changePassword()">Tukar kata laluan</button>
+        <div class="notice">Kata laluan awal selepas setupSystem() ialah TUKAR1234. Tukar sebelum sistem digunakan.</div>
+      </div>
+    </section>
+    <div id="message" class="muted" role="status" style="padding:8px"></div>
+  </main>
+</div>
+
+<script>
+let appData={classes:[],students:[],selectedClass:null,classData:null,reportData:[],scanner:null,settings:{}};
+let scanMode='';
+function callServer(fn,args,success){
+  google.script.run.withSuccessHandler(success||function(r){showMessage('Berjaya');})
+    .withFailureHandler(e=>showMessage(e.message||String(e),true))[fn](...(args||[]));
+}
+function showMessage(t,err){const el=document.getElementById('message');el.textContent=t;el.style.color=err?'#b83227':'#16834a';}
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+  if(id!=='scan') stopScanner();
+  if(id==='classes') loadClassTiles();
+  if(id==='students') loadStudents();
+  if(id==='roster') loadRoster();
+  if(id==='classmanage') loadClassManagement();
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+function init(){
+  callServer('getInitialData',[],d=>{
+    appData.settings=d.settings;appData.classes=d.classes;
+    document.getElementById('schoolName').textContent=d.settings.school;
+    document.getElementById('settingSchool').value=d.settings.school;
+    document.getElementById('settingSystem').value=d.settings.system;
+    const logo=document.getElementById('schoolLogo');
+    logo.classList.add('hidden');
+    logo.removeAttribute('src');
+    callServer('getLogoData',[],logoData=>{
+      if(logoData && logoData.ok && logoData.dataUrl){
+        logo.onload=()=>logo.classList.remove('hidden');
+        logo.onerror=()=>{logo.classList.add('hidden');showMessage('Logo gagal dipaparkan. Sila muat naik semula logo.',true);};
+        logo.src=logoData.dataUrl;
+      } else if(logoData && logoData.legacyUrl){
+        logo.src=logoData.legacyUrl;
+        logo.onload=()=>logo.classList.remove('hidden');
+        logo.onerror=()=>{logo.classList.add('hidden');showMessage('Pautan logo lama tidak boleh dibuka. Muat naik semula fail logo melalui Tetapan.',true);};
+      }
+    });
+    document.getElementById('totalStudents').textContent=d.totals.students;
+    document.getElementById('totalPresent').textContent=d.totals.present;
+    document.getElementById('totalClasses').textContent=d.totals.classes;
+    document.getElementById('todayLabel').textContent=d.today;
+    ['classDate','reportFrom','reportTo'].forEach(id=>document.getElementById(id).value=d.today);
+    fillClassSelects();loadClassTiles();loadStudents();
+  });
+}
+function fillClassSelects(){
+  ['studentClass','formStudentClass','reportClass','rosterClassSelect'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    const keep=el.value;
+    el.innerHTML=(id==='studentClass'||id==='reportClass'||id==='rosterClassSelect')?'<option value="">Semua kelas</option>':'';
+    appData.classes.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;el.appendChild(o);});
+    if(keep)el.value=keep;
+  });
+}
+function loadClassTiles(){
+  const date=document.getElementById('classDate').value;
+  callServer('getDailySummary',[date],data=>{
+    const box=document.getElementById('classTiles');box.innerHTML='';
+    data.forEach(d=>{
+      const b=document.createElement('button');b.className='classbtn';
+      b.innerHTML='<b>'+esc(d.className)+'</b><br><span class="muted">'+d.presentCount+'/'+d.total+' hadir · '+d.rate+'%</span>';
+      b.onclick=()=>openClass(d.className,date);box.appendChild(b);
+    });
+    const home=document.getElementById('homeClasses');home.innerHTML='';
+    data.forEach(d=>{const b=document.createElement('button');b.className='classbtn';b.innerHTML='<b>'+esc(d.className)+'</b><br><span class="muted">'+d.presentCount+'/'+d.total+' hadir</span>';b.onclick=()=>{showPage('classes');document.getElementById('classDate').value=date;openClass(d.className,date);};home.appendChild(b);});
+  });
+}
+function openClass(c,date){
+  appData.selectedClass=c;
+  callServer('getClassAttendance',[c,date],d=>{
+    appData.classData=d;document.getElementById('classDetail').classList.remove('hidden');
+    document.getElementById('detailTitle').textContent=d.className;
+    document.getElementById('detailDate').textContent='Tarikh: '+d.date;
+    document.getElementById('classPresent').textContent=d.presentCount;
+    document.getElementById('classAbsent').textContent=d.absentCount;
+    document.getElementById('classTotal').textContent=d.total;
+    document.getElementById('classRate').textContent=d.rate+'%';
+    document.getElementById('studentSearch').value='';document.getElementById('personFilter').value='all';
+    filterPeople();
+  });
+}
+function filterPeople(){
+  if(!appData.classData)return;
+  const q=document.getElementById('studentSearch').value.toLowerCase(),f=document.getElementById('personFilter').value;
+  const d=appData.classData;
+  const p=d.present.filter(x=>x.name.toLowerCase().includes(q)||x.id.toLowerCase().includes(q));
+  const a=d.absent.filter(x=>x.name.toLowerCase().includes(q)||x.id.toLowerCase().includes(q));
+  document.getElementById('presentList').innerHTML=(f==='absent'?'':p.map(x=>personHtml(x,true)).join(''))|| (f==='absent'?'':'<span class="muted">Tiada rekod hadir.</span>');
+  document.getElementById('absentList').innerHTML=(f==='present'?'':a.map(x=>personHtml(x,false)).join(''))|| (f==='present'?'':'<span class="muted">Tiada murid belum hadir.</span>');
+}
+function personHtml(x,isPresent){
+  return '<div class="person"><span>'+esc(x.name)+'<br><small class="muted">'+esc(x.id)+(isPresent&&x.time?' · '+esc(x.time):'')+'</small></span><span class="badge '+(isPresent?'present':'absent')+'">'+(isPresent?'Hadir':'Belum hadir')+'</span></div>';
+}
+function printClass(){
+  if(!appData.classData)return;const d=appData.classData;
+  const w=window.open('','_blank');w.document.write('<html><head><title>Senarai Kehadiran</title></head><body><h2>SJKC PEIR CHIH</h2><h3>'+esc(d.className)+' - '+d.date+'</h3><h4>Hadir ('+d.presentCount+')</h4>'+d.present.map(x=>'<p>'+esc(x.name)+' - '+esc(x.time||'')+'</p>').join('')+'<h4>Belum hadir ('+d.absentCount+')</h4>'+d.absent.map(x=>'<p>'+esc(x.name)+'</p>').join('')+'</body></html>');w.document.close();w.print();
+}
+function setScanMode(mode){
+  stopScanner();
+  scanMode=mode==='MURID'?'MURID':'GURU';
+  const info=document.getElementById('scanModeInfo');
+  info.textContent=scanMode==='GURU'
+    ?'Mod Guru dipilih. Guru boleh mengimbas kad QR murid menggunakan peranti sekolah.'
+    :'Mod Murid dipilih. Murid boleh membuka sistem pada telefon sendiri dan mengimbas kad QR individu bercetak.';
+  document.getElementById('startScan').disabled=false;
+  document.getElementById('startScan').textContent=scanMode==='GURU'?'Buka kamera Guru':'Buka kamera Murid';
+  document.getElementById('scanResult').classList.add('hidden');
+}
+// Halaman kamera mesti dihoskan pada domain HTTPS luar Apps Script.
+// Selepas menerbitkan scanner.html di GitHub Pages, gantikan URL contoh ini.
+const CAMERA_SCANNER_URL = 'https://YOUR-USERNAME.github.io/peir-chih-camera/scanner.html';
+let cameraWindow = null;
+
+function startScanner(){
+  if(!scanMode){showMessage('Sila pilih Mod Guru atau Mod Murid dahulu.',true);return;}
+  if(!CAMERA_SCANNER_URL.startsWith('https://') || CAMERA_SCANNER_URL.includes('YOUR-USERNAME')){
+    showMessage('Pautan kamera luar belum ditetapkan. Ikut README_Pemasangan_Kamera.txt untuk menerbitkan scanner.html dan masukkan URL GitHub Pages.',true);
+    return;
+  }
+  if(cameraWindow && !cameraWindow.closed){cameraWindow.focus();return;}
+  const parentOrigin = window.location.origin;
+  const url = CAMERA_SCANNER_URL + '?parentOrigin=' + encodeURIComponent(parentOrigin);
+  cameraWindow = window.open(url,'PeirChihQrCamera','popup=yes,width=560,height=760');
+  if(!cameraWindow){
+    showMessage('Pop-up kamera disekat. Benarkan pop-up untuk laman e-KEHADIRAN, kemudian cuba lagi.',true);
+    return;
+  }
+  showMessage('Halaman kamera dibuka. Benarkan akses kamera pada tab/pop-up kamera.');
+}
+window.addEventListener('message',function(event){
+  const scannerOrigin = (function(){try{return new URL(CAMERA_SCANNER_URL).origin;}catch(e){return '';}})();
+  if(!cameraWindow || event.source !== cameraWindow || event.origin !== scannerOrigin) return;
+  const data = event.data || {};
+  if(data.type === 'PEIR_QR_CAMERA_READY'){
+    showMessage('Kamera sedia. Halakan kad QR murid ke kamera.');
+    return;
+  }
+  if(data.type === 'PEIR_QR_CAMERA_ERROR'){
+    showMessage('Kamera: '+String(data.message||'Gagal dibuka'),true);
+    return;
+  }
+  if(data.type === 'PEIR_QR_SCAN' && typeof data.token === 'string' && data.token){
+    const method = scanMode || 'GURU';
+    callServer('recordAttendance',[data.token,method],r=>{
+      const box=document.getElementById('scanResult');box.classList.remove('hidden');
+      box.innerHTML='<b>'+(r.duplicate?'⚠ Kehadiran telah direkodkan':'✅ Kehadiran berjaya')+'</b><br>'+esc(r.name)+'<br>'+esc(r.className)+'<br>'+esc(r.message)+'<br><small>Kaedah: '+(method==='GURU'?'Imbasan Guru':'Imbasan Murid')+'</small>';
+      showMessage(r.message);loadClassTiles();
+    });
+  }
+});
+function stopScanner(){
+  if(cameraWindow && !cameraWindow.closed){
+    try{cameraWindow.postMessage({type:'PEIR_QR_CAMERA_STOP'},new URL(CAMERA_SCANNER_URL).origin);}catch(e){}
+    cameraWindow.close();
+  }
+  cameraWindow=null;
+}
+function loadStudents(){
+  callServer('getStudents',[document.getElementById('studentClass').value],d=>{appData.students=d;renderStudents();refreshQrSelectors();});
+}
+function renderStudents(){
+  const q=document.getElementById('studentSearchInput').value.toLowerCase();
+  const list=appData.students.filter(s=>String(s.NAMA).toLowerCase().includes(q)||String(s.ID_MURID).toLowerCase().includes(q));
+  document.getElementById('studentRows').innerHTML=list.map(s=>
+    `<tr><td>${esc(s.ID_MURID)}</td><td>${esc(s.NAMA)}</td><td>${esc(s.KELAS)}</td><td><button class="secondary" onclick="showQr('${escAttr(s.ID_MURID)}')">Lihat QR</button></td><td><button class="secondary" onclick="editStudent('${escAttr(s.ID_MURID)}')">Edit</button> <button class="danger" onclick="removeStudent('${escAttr(s.ID_MURID)}')">Padam</button></td></tr>`
+  ).join('');
+}
+
+let rosterStudents=[];
+function loadRoster(){
+  const selected=document.getElementById('rosterClassSelect');
+  const className=selected?selected.value:'';
+  const body=document.getElementById('rosterRows');
+  if(body) body.innerHTML='<tr><td colspan="4" class="muted">Sedang memuatkan senarai murid...</td></tr>';
+  callServer('getStudents',[className],rows=>{
+    rosterStudents=rows||[];
+    renderRoster();
+  });
+}
+function renderRoster(){
+  const q=(document.getElementById('rosterSearchInput')?.value||'').trim().toLowerCase();
+  const rows=rosterStudents.filter(s=>
+    String(s.NAMA||'').toLowerCase().includes(q) ||
+    String(s.ID_MURID||'').toLowerCase().includes(q)
+  );
+  const count=document.getElementById('rosterCount');
+  if(count) count.textContent=rows.length;
+  const body=document.getElementById('rosterRows');
+  if(!body) return;
+  if(!rows.length){
+    body.innerHTML='<tr><td colspan="4" class="muted">Tiada murid berdaftar untuk pilihan ini.</td></tr>';
+    return;
+  }
+  body.innerHTML=rows.map((s,i)=>
+    `<tr><td>${i+1}</td><td>${esc(s.ID_MURID)}</td><td>${esc(s.NAMA)}</td><td>${esc(s.KELAS)}</td></tr>`
+  ).join('');
+}
+function printRoster(){
+  const q=(document.getElementById('rosterSearchInput')?.value||'').trim().toLowerCase();
+  const rows=rosterStudents.filter(s=>String(s.NAMA||'').toLowerCase().includes(q)||String(s.ID_MURID||'').toLowerCase().includes(q));
+  if(!rows.length){showMessage('Tiada senarai murid untuk dicetak.',true);return;}
+  const title=document.getElementById('rosterClassSelect').value||'Semua Kelas';
+  const w=window.open('','_blank');if(!w){showMessage('Benarkan pop-up untuk mencetak.',true);return;}
+  w.document.write(`<html><head><title>Senarai Murid ${esc(title)}</title><style>body{font-family:Arial;padding:20px}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:8px;text-align:left}th{background:#eee}</style></head><body><h2>SENARAI MURID - ${esc(title)}</h2><table><thead><tr><th>Bil.</th><th>ID Murid</th><th>Nama Murid</th><th>Kelas</th></tr></thead><tbody>${rows.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.ID_MURID)}</td><td>${esc(s.NAMA)}</td><td>${esc(s.KELAS)}</td></tr>`).join('')}</tbody></table><script>window.onload=()=>window.print();<\\/script></body></html>`);
+  w.document.close();
+}
+function downloadRosterCsv(){
+  const q=(document.getElementById('rosterSearchInput')?.value||'').trim().toLowerCase();
+  const rows=rosterStudents.filter(s=>String(s.NAMA||'').toLowerCase().includes(q)||String(s.ID_MURID||'').toLowerCase().includes(q));
+  if(!rows.length){showMessage('Tiada senarai murid untuk dimuat turun.',true);return;}
+  const csv=[['Bil.','ID Murid','Nama Murid','Kelas'],...rows.map((s,i)=>[i+1,s.ID_MURID,s.NAMA,s.KELAS])]
+    .map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='Senarai_Murid_'+(document.getElementById('rosterClassSelect').value||'Semua_Kelas').replace(/[^a-z0-9_-]/gi,'_')+'.csv';
+  a.click();URL.revokeObjectURL(url);
+}
+
+function openStudentForm(){document.getElementById('studentForm').classList.remove('hidden');document.getElementById('studentFormTitle').textContent='Tambah murid';['editOriginalId','formStudentId','formStudentName','studentAdminPassword'].forEach(id=>document.getElementById(id).value='');}
+function closeStudentForm(){document.getElementById('studentForm').classList.add('hidden');}
+function editStudent(id){
+  const s=appData.students.find(x=>String(x.ID_MURID)===String(id));if(!s)return;
+  openStudentForm();document.getElementById('studentFormTitle').textContent='Edit murid';
+  document.getElementById('editOriginalId').value=s.ID_MURID;document.getElementById('formStudentId').value=s.ID_MURID;document.getElementById('formStudentName').value=s.NAMA;document.getElementById('formStudentClass').value=s.KELAS;
+}
+function saveStudentForm(){
+  const d={originalId:document.getElementById('editOriginalId').value,id:document.getElementById('formStudentId').value,nama:document.getElementById('formStudentName').value,kelas:document.getElementById('formStudentClass').value,adminPassword:document.getElementById('studentAdminPassword').value};
+  callServer('saveStudent',[d],r=>{showMessage(r.message);closeStudentForm();loadStudents();init();});
+}
+function removeStudent(id){
+  const p=prompt('Masukkan kata laluan pentadbir untuk menyahaktifkan murid:');if(p===null)return;
+  callServer('deleteStudent',[id,p],()=>{showMessage('Rekod murid dinyahaktifkan.');loadStudents();init();});
+}
+function refreshQrSelectors(){
+  const studentSel=document.getElementById('qrStudentSelect');
+  const classSel=document.getElementById('qrClassSelect');
+  if(!studentSel || !classSel) return;
+  studentSel.innerHTML='<option value="">-- Pilih murid --</option>';
+  (appData.students||[]).forEach(s=>{
+    const o=document.createElement('option');o.value=s.ID_MURID;o.textContent=s.NAMA+' · '+s.KELAS;studentSel.appendChild(o);
+  });
+  classSel.innerHTML='<option value="">-- Pilih kelas --</option>';
+  (appData.classes||[]).forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;classSel.appendChild(o);});
+}
+function generateSelectedStudentQr(){
+  const id=document.getElementById('qrStudentSelect').value;
+  if(!id){showMessage('Sila pilih seorang murid dahulu.',true);return;}
+  showQr(id);
+}
+function generateClassQr(){
+  const className=document.getElementById('qrClassSelect').value;
+  if(!className){showMessage('Sila pilih kelas dahulu.',true);return;}
+  callServer('getQrCards',[className],cards=>{
+    if(!cards || !cards.length){showMessage('Tiada murid aktif dalam kelas ini.',true);return;}
+    printQrCards(cards,'Kad QR Kehadiran - '+className);
+  });
+}
+function printQrCards(cards,title){
+  const w=window.open('','_blank');
+  if(!w){showMessage('Benarkan pop-up untuk mencetak QR.',true);return;}
+  const cardsHtml=cards.map(s=>{
+    const qr='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(s.token);
+    return `<article class="qr-card"><img src="${qr}" alt="QR ${esc(s.name)}"><h3>${esc(s.name)}</h3><p>${esc(s.id)} · ${esc(s.className)}</p><small>SJKC PEIR CHIH</small></article>`;
+  }).join('');
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+  <style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;padding:10mm;color:#172033}h1{font-size:18px;text-align:center;margin:0 0 5mm}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm}.qr-card{border:1px solid #aab5c3;border-radius:8px;padding:4mm;text-align:center;break-inside:avoid;min-height:78mm;display:flex;flex-direction:column;align-items:center;justify-content:center}.qr-card img{width:38mm;height:38mm;object-fit:contain}.qr-card h3{font-size:11pt;margin:3mm 0 1mm}.qr-card p{font-size:9pt;margin:0 0 2mm}.qr-card small{font-size:8pt;color:#526174}@page{size:A4;margin:10mm}@media print{body{padding:0}.grid{gap:4mm}}</style>
+  </head><body><h1>${esc(title)}</h1><div class="grid">${cardsHtml}</div>
+  <script>const imgs=[...document.images];Promise.all(imgs.map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))).then(()=>setTimeout(()=>window.print(),300));<\/script></body></html>`);
+  w.document.close();
+}
+function showQr(id){
+  callServer('getStudentToken',[id],s=>{
+    const url='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(s.token);
+    const w=window.open('','_blank');w.document.write('<html><body style="font-family:Arial;text-align:center"><h2>SJKC PEIR CHIH</h2><h3>'+esc(s.name)+'</h3><p>'+esc(s.id)+' · '+esc(s.className)+'</p><img src="'+url+'"><p>Kad QR Kehadiran Murid</p><button onclick="window.print()">Cetak</button></body></html>');w.document.close();
+  });
+}
+function importExcel(){
+  const file=document.getElementById('excelFile').files[0];if(!file){showMessage('Sila pilih fail Excel atau CSV.',true);return;}
+  const pw=prompt('Masukkan kata laluan pentadbir:');if(pw===null)return;
+  const reader=new FileReader();reader.onload=e=>{
+    try{
+      let list=[];
+      if(file.name.toLowerCase().endsWith('.csv')){
+        const lines=e.target.result.split(/\r?\n/).filter(Boolean),heads=lines.shift().split(',').map(x=>x.trim());
+        list=lines.map(line=>{const vals=line.split(',');const o={};heads.forEach((h,i)=>o[h]=vals[i]);return o;});
+      }else{
+        const wb=XLSX.read(e.target.result,{type:'array'}),ws=wb.Sheets[wb.SheetNames[0]];
+        list=XLSX.utils.sheet_to_json(ws,{defval:''});
+      }
+      const normalized=list.map(o=>({id:o['ID Murid']||o.ID_MURID||o.ID||'',nama:o['Nama Murid']||o.NAMA||o.Nama||o['Nama']||'',kelas:o.Kelas||o.KELAS||o['Kelas']||''}));
+      callServer('importStudents',[normalized,pw],r=>{showMessage('Import selesai: '+r.added+' baharu, '+r.updated+' dikemas kini, '+r.skipped+' diabaikan.');loadStudents();init();});
+    }catch(err){showMessage('Gagal membaca fail: '+err,true);}
+  };
+  if(file.name.toLowerCase().endsWith('.csv'))reader.readAsText(file);else reader.readAsArrayBuffer(file);
+}
+function downloadTemplate(){
+  const data=[['ID Murid','Nama Murid','Kelas'],['PC001','LIM JIA CHENG','4 Amanah'],['PC002','TAN WEI MING','4 Amanah']];
+  const ws=XLSX.utils.aoa_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Senarai Murid');XLSX.writeFile(wb,'Templat_Import_Murid.xlsx');
+}
+function loadReport(){
+  const a=document.getElementById('reportFrom').value,b=document.getElementById('reportTo').value,c=document.getElementById('reportClass').value;
+  callServer('getReport',[a,b,c],d=>{appData.reportData=d;document.getElementById('reportRows').innerHTML=d.map(x=>'<tr><td>'+esc(x.TARIKH)+'</td><td>'+esc(x.MASA)+'</td><td>'+esc(x.ID_MURID)+'</td><td>'+esc(x.NAMA)+'</td><td>'+esc(x.KELAS)+'</td><td>'+esc(x.STATUS)+'</td><td>'+esc(x.KAEDAH)+'</td></tr>').join('');});
+}
+function exportReport(){
+  const rows=appData.reportData;if(!rows.length){showMessage('Tiada data laporan untuk dieksport.',true);return;}
+  const headers=['TARIKH','MASA','ID_MURID','NAMA','KELAS','STATUS','KAEDAH'];
+  const csv=[headers.join(','),...rows.map(r=>headers.map(h=>'"'+String(r[h]||'').replace(/"/g,'""')+'"').join(','))].join('\r\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Laporan_Kehadiran.csv';a.click();URL.revokeObjectURL(a.href);
+}
+function saveSchoolSettings(){
+  const pw=prompt('Masukkan kata laluan pentadbir:');if(pw===null)return;
+  const d={NAMA_SEKOLAH:document.getElementById('settingSchool').value,NAMA_SISTEM:document.getElementById('settingSystem').value,adminPassword:pw};
+  callServer('saveSettings',[d],r=>{showMessage(r.message);init();});
+}
+function uploadLogo(){
+  const f=document.getElementById('logoFile').files[0];if(!f){showMessage('Sila pilih fail logo.',true);return;}
+  const pw=prompt('Masukkan kata laluan pentadbir:');if(pw===null)return;
+  const reader=new FileReader();reader.onload=e=>callServer('uploadLogo',[e.target.result,f.name,pw],r=>{showMessage('Logo berjaya dimuat naik.');init();});
+  reader.readAsDataURL(f);
+}
+function changePassword(){
+  const old=document.getElementById('oldPassword').value,nw=document.getElementById('newPassword').value;
+  callServer('changeAdminPassword',[old,nw],()=>{showMessage('Kata laluan berjaya ditukar.');document.getElementById('oldPassword').value='';document.getElementById('newPassword').value='';});
+}
+
+function loadClassManagement(){
+  callServer('getClassManagement',[],data=>{
+    const body=document.getElementById('classManageRows');
+    body.innerHTML=data.map(c=>{
+      const active=c.status==='AKTIF';
+      return `<tr><td><b>${esc(c.name)}</b></td><td>${c.studentCount}</td><td>${c.attendanceCount}</td><td><span class="badge ${active?'present':'absent'}">${active?'Aktif':'Tidak aktif'}</span></td><td><button class="secondary" onclick="editClassName('${escAttr(c.name)}')">Tukar nama</button> <button class="${active?'danger':'success'}" onclick="toggleClassStatus('${escAttr(c.name)}',${active})">${active?'Nyahaktif':'Aktifkan'}</button> <button class="secondary" onclick="removeEmptyClass('${escAttr(c.name)}')">Padam</button></td></tr>`;
+    }).join('');
+    if(!data.length) body.innerHTML='<tr><td colspan="5" class="muted">Belum ada kelas didaftarkan.</td></tr>';
+  });
+}
+function openClassForm(){
+  document.getElementById('classForm').classList.remove('hidden');
+  document.getElementById('classFormTitle').textContent='Tambah kelas';
+  document.getElementById('classOldName').value='';
+  document.getElementById('classNewName').value='';
+  document.getElementById('classAdminPassword').value='';
+  document.getElementById('classNewName').focus();
+}
+function editClassName(oldName){
+  document.getElementById('classForm').classList.remove('hidden');
+  document.getElementById('classFormTitle').textContent='Tukar nama kelas';
+  document.getElementById('classOldName').value=oldName;
+  document.getElementById('classNewName').value=oldName;
+  document.getElementById('classAdminPassword').value='';
+  document.getElementById('classNewName').focus();
+}
+function closeClassForm(){document.getElementById('classForm').classList.add('hidden');}
+function saveClassForm(){
+  const oldName=document.getElementById('classOldName').value;
+  const newName=document.getElementById('classNewName').value.trim();
+  const password=document.getElementById('classAdminPassword').value;
+  if(!newName){showMessage('Sila masukkan nama kelas.',true);return;}
+  if(!password){showMessage('Sila masukkan kata laluan pentadbir.',true);return;}
+  const fn=oldName?'renameClass':'addClass';
+  const args=oldName?[oldName,newName,password]:[newName,password];
+  callServer(fn,args,r=>{
+    showMessage(r.message);closeClassForm();
+    callServer('getInitialData',[],d=>{appData.classes=d.classes;fillClassSelects();loadClassManagement();loadClassTiles();});
+  });
+}
+function toggleClassStatus(name,isActive){
+  const password=prompt('Masukkan kata laluan pentadbir:');if(password===null)return;
+  const status=isActive?'TIDAK AKTIF':'AKTIF';
+  callServer('setClassStatus',[name,status,password],r=>{
+    showMessage(r.message);
+    callServer('getInitialData',[],d=>{appData.classes=d.classes;fillClassSelects();loadClassManagement();loadClassTiles();});
+  });
+}
+function removeEmptyClass(name){
+  if(!confirm('Padam kelas '+name+'? Kelas hanya boleh dipadam jika tiada murid dan tiada rekod kehadiran.'))return;
+  const password=prompt('Masukkan kata laluan pentadbir:');if(password===null)return;
+  callServer('deleteClass',[name,password],r=>{showMessage(r.message);loadClassManagement();init();});
+}
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function escAttr(s){return esc(s).replace(/`/g,'');}
+window.addEventListener('load',init);
+</script>
+</body>
+</html>
